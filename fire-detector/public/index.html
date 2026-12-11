@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deteksi Api — Pengolahan Citra</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9ecee; --panel:#f8f9fa; --ink:#14181c; --muted:#56616b; --line:#cfd5da;
+  --ember:#b3261e; --ember-soft:#f6dcd8; --ok:#1f7a5a; --ok-soft:#d9eee6; --warn:#8a5a00; --warn-soft:#f7ebcf;
+  --focus:#1b5fd1;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#14181c; --panel:#1d2329; --ink:#eef1f3; --muted:#9aa5ae; --line:#323b43;
+    --ember:#ff7a6b; --ember-soft:#3a1f1c; --ok:#5ed1a4; --ok-soft:#16342a; --warn:#f0c15a; --warn-soft:#382d12; --focus:#7aa7ff;}
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:28px 18px 64px}
+h1,h2,h3{font-family:"Bricolage Grotesque","Instrument Sans",sans-serif;line-height:1.15;margin:0}
+h1{font-size:clamp(30px,5vw,44px);letter-spacing:-.02em}
+.lead{color:var(--muted);max-width:60ch;margin:10px 0 0}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+/* notice */
+.notice{margin-top:26px;background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--ember);border-radius:6px;padding:20px 20px 18px}
+.notice h2{font-size:20px}
+.notice ul{margin:12px 0 0;padding-left:20px}
+.notice li{margin:6px 0;max-width:68ch}
+.gauge{margin:18px 0 6px}
+.gauge-bar{position:relative;height:16px;border-radius:3px;
+  background:linear-gradient(90deg,#3b0d0b 0%,#7d1712 18%,#b3261e 40%,#e0502a 62%,#f2a03a 80%,#ffe08a 100%)}
+.gauge-band{position:absolute;top:-7px;bottom:-7px;border:2px solid var(--ink);border-radius:4px;left:12.5%;width:37.5%}
+.gauge-cut{position:absolute;top:-7px;bottom:-7px;left:75%;width:0;border-left:2px dashed var(--ink)}
+.gauge-ticks{position:relative;height:56px;font-size:13px;color:var(--muted)}
+.gauge-ticks span{position:absolute;top:8px;transform:translateX(-50%);white-space:nowrap;text-align:center}
+.gauge-ticks b{color:var(--ink);font-weight:600}
+.ack{margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--ink);color:var(--bg);border:0;border-radius:6px;padding:10px 18px;font-weight:600}
+.btn:hover{opacity:.88}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.acked{color:var(--ok);font-weight:600}
+
+/* uploader */
+.drop{margin-top:22px;border:2px dashed var(--line);background:var(--panel);border-radius:8px;padding:34px 18px;text-align:center;transition:border-color .15s,background .15s}
+.drop.locked{opacity:.5}
+.drop.over{border-color:var(--ember);background:var(--ember-soft)}
+.drop p{margin:6px 0}
+.drop .hint{color:var(--muted);font-size:14px}
+.pick{background:transparent;border:2px solid var(--ink);color:var(--ink);border-radius:6px;padding:9px 16px;font-weight:600;margin-top:8px}
+.pick[disabled]{opacity:.5;cursor:not-allowed}
+.status{margin-top:14px;min-height:24px;color:var(--muted)}
+.err{color:var(--ember);font-weight:600}
+
+/* results */
+.results{margin-top:12px;display:grid;gap:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.card-head{display:flex;gap:14px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.thumb{width:72px;height:72px;object-fit:cover;border-radius:4px;border:1px solid var(--line)}
+.fname{font-weight:600;word-break:break-all}
+.verdict{margin-left:auto;padding:8px 14px;border-radius:6px;font-weight:700;font-family:"Bricolage Grotesque",sans-serif;font-size:18px}
+.verdict.yes{background:var(--ember-soft);color:var(--ember)}
+.verdict.no{background:var(--ok-soft);color:var(--ok)}
+.stats{display:flex;gap:26px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
+.stat dt{font-size:13px;color:var(--muted)}
+.stat dd{margin:0;font-weight:600;font-size:20px;font-family:"Bricolage Grotesque",sans-serif}
+.caveat{margin:0;padding:10px 16px;background:var(--warn-soft);color:var(--warn);font-size:14px;border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:4px;padding:12px 16px 0}
+.tab{background:transparent;border:1px solid var(--line);border-bottom:0;border-radius:6px 6px 0 0;padding:8px 14px;color:var(--muted);font-weight:600}
+.tab[aria-selected="true"]{background:var(--bg);color:var(--ink)}
+.panel{background:var(--bg);margin:0 16px 16px;padding:14px;border:1px solid var(--line);border-radius:0 6px 6px 6px}
+.panel-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;font-size:14px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+figure{margin:0}
+figure img{width:100%;display:block;border-radius:4px;border:1px solid var(--line);background:#000}
+figcaption{font-size:13px;color:var(--muted);margin-top:5px}
+.method-note{font-size:13px}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Deteksi Api pada Citra Digital</h1>
+  <p class="lead">Upload gambar, sistem menjalankan pipeline pengolahan citra (praproses → segmentasi warna → morfologi → filter kontur) lalu menunjukkan apakah ada api beserta hasil tiap tahapnya.</p>
+
+  <section class="notice" id="notice" aria-labelledby="notice-title">
+    <h2 id="notice-title">Baca dulu sebelum upload</h2>
+    <ul>
+      <li>Website ini <b>baru bisa mendeteksi api berwarna merah</b> (merah hingga oranye) atau api yang mirip dengan yang ada di dataset.</li>
+      <li>Acuannya: api merah dengan suhu sekitar <b>500°C hingga 800°C</b>, dan di bawah <b>1.000°C</b>.</li>
+      <li>Suhu di sini hanya acuan warna api. Website <b>tidak mengukur suhu</b>, hanya membaca warna dan kecerahan piksel. Api biru, api putih/kuning terang, atau api yang di luar kondisi itu bisa tidak terdeteksi.</li>
+      <li>Benda non-api yang berwarna mirip (lampu, matahari terbenam, pantulan, objek merah) masih bisa salah terbaca sebagai api.</li>
+    </ul>
+
+    <div class="gauge" role="img" aria-label="Skala warna api: 500 sampai 800 derajat Celsius didukung, di atas 1000 derajat di luar jangkauan">
+      <div class="gauge-bar">
+        <div class="gauge-band"></div>
+        <div class="gauge-cut"></div>
+      </div>
+      <div class="gauge-ticks">
+        <span style="left:12.5%"><b>500°C</b><br>merah redup</span>
+        <span style="left:50%"><b>800°C</b><br>merah terang</span>
+        <span style="left:75%"><b>1.000°C</b><br>oranye, batas</span>
+        <span style="left:94%">&gt; 1.000°C<br>kuning–putih</span>
+      </div>
+      <div style="font-size:13px;color:var(--muted)">Kotak = rentang acuan yang didukung.</div>
+    </div>
+
+    <div class="ack">
+      <button class="btn" id="ackBtn" type="button">Saya mengerti, lanjut upload</button>
+      <span class="acked" id="ackedMsg" hidden>Siap, silakan upload gambar di bawah.</span>
+    </div>
+  </section>
+
+  <div class="drop locked" id="drop">
+    <p><b>Tarik gambar ke sini</b></p>
+    <p class="hint">JPG, PNG, WEBP, atau BMP. Boleh lebih dari satu gambar.</p>
+    <button class="pick" id="pickBtn" type="button" disabled>Pilih gambar</button>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </div>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+
+  <div class="results" id="results"></div>
+
+  <footer>Dibuat untuk tugas project mata kuliah Pengolahan Citra. Keputusan utama memakai metode HSV (+ hysteresis anti-pantulan); YCbCr ditampilkan sebagai pembanding.</footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const drop = $('#drop'), fileIn = $('#file'), pickBtn = $('#pickBtn'), statusEl = $('#status'), results = $('#results');
+let unlocked = false;
+
+$('#ackBtn').addEventListener('click', () => {
+  unlocked = true;
+  drop.classList.remove('locked');
+  pickBtn.disabled = false;
+  $('#ackBtn').hidden = true;
+  $('#ackedMsg').hidden = false;
+  pickBtn.focus();
+});
+
+pickBtn.addEventListener('click', () => fileIn.click());
+fileIn.addEventListener('change', () => { handle([...fileIn.files]); fileIn.value = ''; });
+['dragenter','dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); if (unlocked) drop.classList.add('over'); }));
+['dragleave','drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', ev => { if (unlocked) handle([...ev.dataTransfer.files]); });
+
+const MAX_RAW = 3_500_000;   // di bawah ini file dikirim apa adanya
+async function prepare(file) {
+  if (file.size <= MAX_RAW) return file;           // tidak diubah → hasil sama persis dengan Colab
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / bmp.width);
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+}
+
+async function handle(files) {
+  if (!unlocked) return;
+  files = files.filter(f => f.type.startsWith('image/'));
+  if (!files.length) { statusEl.innerHTML = '<span class="err">Pilih file gambar (JPG/PNG/WEBP/BMP).</span>'; return; }
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    statusEl.textContent = `Memproses ${i + 1} dari ${files.length}: ${f.name} …`;
+    try {
+      const blob = await prepare(f);
+      const res = await fetch('/api/detect', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Server error ' + res.status);
+      results.prepend(renderCard(f, data));
+    } catch (e) {
+      statusEl.innerHTML = `<span class="err">${esc(f.name)}: ${esc(e.message)}</span>`;
+      return;
+    }
+  }
+  statusEl.textContent = 'Selesai. Hasil terbaru ada di paling atas.';
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+const pct = r => (r * 100).toFixed(2).replace('.', ',') + '%';
+
+function renderCard(file, d) {
+  const main = d.hsv, alt = d.ycbcr;
+  const card = document.createElement('article'); card.className = 'card';
+  const url = URL.createObjectURL(file);
+  const disagree = main.detected !== alt.detected;
+  card.innerHTML = `
+    <div class="card-head">
+      <img class="thumb" src="${url}" alt="">
+      <div class="fname">${esc(file.name)}</div>
+      <div class="verdict ${main.detected ? 'yes' : 'no'}">${main.detected ? 'API TERDETEKSI' : 'Tidak ada api'}</div>
+    </div>
+    <dl class="stats" style="margin:0">
+      <div class="stat"><dt>Luas area api (HSV)</dt><dd>${pct(main.fire_ratio)}</dd></div>
+      <div class="stat"><dt>Jumlah area api</dt><dd>${main.regions}</dd></div>
+      <div class="stat"><dt>Ambang keputusan</dt><dd>≥ ${pct(d.config.min_fire_ratio)}</dd></div>
+      <div class="stat"><dt>Pembanding YCbCr</dt><dd>${alt.detected ? 'Api' : 'Tidak ada'} (${pct(alt.fire_ratio)})</dd></div>
+    </dl>
+    ${disagree ? '<p class="caveat">HSV dan YCbCr memberi hasil berbeda untuk gambar ini. Keputusan utama mengikuti HSV; cek tiap tahap di bawah untuk melihat alasannya.</p>' : ''}
+    ${main.detected ? '<p class="caveat">Ingat: deteksi berbasis warna. Pastikan yang terdeteksi memang api merah, bukan lampu, pantulan, atau objek berwarna mirip.</p>' : ''}
+    <div class="tabs" role="tablist"></div>
+    <div class="panel"></div>`;
+
+  const tabs = card.querySelector('.tabs'), panel = card.querySelector('.panel');
+  const methods = [['hsv', 'HSV (utama)'], ['ycbcr', 'YCbCr (pembanding)']];
+  function show(key) {
+    tabs.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.k === key));
+    const m = d[key];
+    panel.innerHTML = `<div class="panel-top"><span>Tahap pipeline metode ${key.toUpperCase()}</span><span>Luas api ${pct(m.fire_ratio)} · ${m.regions} area</span></div>
+      <div class="grid">${m.stages.map((s, i) => `<figure><img src="${s.src}" alt="${esc(s.title)}"><figcaption>${i + 1}. ${esc(s.title)}</figcaption></figure>`).join('')}</div>`;
+  }
+  methods.forEach(([k, label]) => {
+    const b = document.createElement('button');
+    b.className = 'tab'; b.type = 'button'; b.role = 'tab'; b.dataset.k = k; b.textContent = label;
+    b.addEventListener('click', () => show(k));
+    tabs.appendChild(b);
+  });
+  show('hsv');
+  return card;
+}
+</script>
+</body>
+</html>
